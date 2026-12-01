@@ -8,10 +8,13 @@ A pipeline for aphid genome assemblies
 ## 1 - Mitochondrial genome assembly and species identification
 ### 1.1 - Quality control
 We first removed low-quality bases and sequencing adapters using Trimmomatic. The combined_MGI.fa file combines Illumina and MGI sequencing adapters. We used the same parameters for quality control of other sequencing libraries. 
+
+combined_MGI.fa is available: https://github.com/lyy005/Bs_in_aphids/blob/main/step1/combined_MGI.fa
+
 ```
 java -jar ~/bin/Trimmomatic-0.39/trimmomatic-0.39.jar PE -phred33 combined.1.fq.gz combined.2.fq.gz \
           pe.1.fq.gz se.1.fq.gz pe.2.fq.gz se.2.fq.gz \
-          ILLUMINACLIP:./step_1/combined_MGI.fa:2:30:10:8:TRUE \
+          ILLUMINACLIP:combined_MGI.fa:2:30:10:8:TRUE \
           LEADING:3 TRAILING:3 SLIDINGWINDOW:4:15 MINLEN:36 -threads 10
 ```
 
