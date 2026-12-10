@@ -231,8 +231,47 @@ To understand the distribution of transposable elements, we annotated transposab
 earlGrey -g aSpira.fa -s aSpira -r arthropoda -o output -t 20 -c yes -e yes -d yes
 ```
 
+## 5 - BUSCO assessment
+To evaluate the completeness of the genomes, we searched for the Benchmarking Universal Single-Copy Orthologs (BUSCOs) of hemipterans (https://busco.ezlab.org/frames/art). 
 
+```
+conda activate busco_v5.4.2
+busco -i genome.fa -o genome_hemiptera -m genome -l hemiptera_odb10 -c 10 -f
+```
 
+## 6 - Phylogeny reconstruction
+### 6.1 - Ortholog inference
+To understand the phylogenetic relationships of the sequenced species, we reconstructed the phylogeny using our species and other published aphid genomes.
+
+We first selected the longest isoform of each gene, then used OrthoFinder version 3.1.0 to identify orthologous groups. 
+
+```
+orthofinder -f ./ -t 40 -a 5
+```
+### 6.2 - Phylogenetic tree construction
+We used MAFFT version 7.526 with the L-INS-i algorithm to align amino acid sequences and Gblocks version 0.91b (https://molevol-ibe.csic.es/Gblocks.html) to remove poorly aligned regions. Lastly, we concatenated the resulting alignments and constructed phylogenetic trees using IQ-Tree version 3.0.1 (https://github.com/iqtree/iqtree3).
+
+```
+mafft-linsi gene.fa 1> gene.fa.align 2> gene.fa.align.log
+Gblocks gene.fa.align -t=p -b4=10 -b5=n -e=-gb
+perl gblock_convert.pl gene.fa.align-gb > gene.GBlocks.fas
+
+# iqtree. Note that change "OUTGROUPS" to the actual species names
+iqtree3 -s Orthogroups.GeneCount.tsv.0.80.concate.fasta -B 1000 -T 10 -o OUTGROUPS -redo
+```
+
+## 7 - Genome synteny analysis
+To investigate the chromosomal rearrangements, we used MCScanX version 1.0.0 to calculate the synteny between two genomes. We used SynVisio (https://synvisio.github.io/) to visualize the synteny. 
+
+```
+# step 0 - McScanX
+## extract the 1-to-1 orthologs
+perl ./step7/step0.pick_single_copy_genes.v20250915.pl Orthogroups.tsv sp1 sp2 combined.homology
+# make gff file
+cat sp1.gff sp2.gff > combined.gff
+# run MCScanX
+~/bin/MCScanX/MCScanX_h combined
+```
 
 
 
