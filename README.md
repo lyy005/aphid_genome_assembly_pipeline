@@ -1,5 +1,5 @@
 # aphid_genome_assembly_pipeline
-A pipeline for aphid genome assemblies
+A pipeline for aphid genome assembly. 
 
 ## Outline: 
 - [1 - Mitochondrial genome assembly and species identification](#1---mitochondrial-genome-assembly-and-species-identification)
