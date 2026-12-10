@@ -4,6 +4,13 @@ A pipeline for aphid genome assemblies
 ## Outline: 
 - [1 - Mitochondrial genome assembly and species identification](#1---mitochondrial-genome-assembly-and-species-identification)
   - [1.1 - Quality control](#11---quality-control)
+  - [1.2 - Assembly of mitochondrial genomes using Illumina data with MitoZ](#12---assembly-of-mitochondrial-genomes-using-illumina-data-with-mitoz)
+  - [1.3 - Assembly of mitochondrial genomes using HiFi data with MitoHiFi](#13---assembly-of-mitochondrial-genomes-using-hifi-data-with-mitohifi)
+- [2 - Genome assembly](#2---genome-assembly)
+  - [2.1 - Genome size estimation](#21---genome-size-estimate)
+  - [2.2 - Genome assembly using hifiasm](#22---genome-assembly-using-hifiasm)
+  - [2.3 - HiC scaffolding](#23---hic-scaffolding)
+  - [2.4 - Manual curation](#24---manual-curation)
  
 ## 1 - Mitochondrial genome assembly and species identification
 ### 1.1 - Quality control
@@ -19,7 +26,7 @@ java -jar ~/bin/Trimmomatic-0.39/trimmomatic-0.39.jar PE -phred33 combined.1.fq.
 ```
 
 ### 1.2 - Assembly of mitochondrial genomes using Illumina data with MitoZ
-We assembled clean pair-end reads using MitoZ version 3.6 (https://github.com/linzhi2013/MitoZ). For the aphid mitochondrial genomes, we used the invertebrate mitochondrial genetic code (“--clade Arthropoda --requiring_taxa Arthropoda” and metaSPAdes (“--assembler spades”). 
+We assembled clean paired-end reads using MitoZ version 3.6 (https://github.com/linzhi2013/MitoZ). For the aphid mitochondrial genomes, we used the invertebrate mitochondrial genetic code (“--clade Arthropoda --requiring_taxa Arthropoda” and metaSPAdes (“--assembler spades”). 
 
 ```
 singularity run ~/bin/MitoZ_v3.6.sif mitoz all --fq1 pe.1.fq.gz --fq2 pe.2.fq.gz \
