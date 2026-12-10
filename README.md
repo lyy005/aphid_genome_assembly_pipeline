@@ -16,8 +16,11 @@ A pipeline for aphid genome assemblies
   - [4.1 - Ribosomal DNA arrays](#41---ribosomal-dna-arrays)
   - [4.2 - Telomeres](#42---telomeres)
   - [4.3 - Transposable elements](#43---transposable-elements)
-- [5 - Phylogenetic tree reconstruction]()
-- [6 - Genome synteny]()
+- [5 - BUSCO assessment](#5---busco-assessment)
+- [6 - Phylogeny reconstruction](#6---phylogeny-reconstruction)
+  - [6.1 - Ortholog inference](#61---ortholog-inference)
+  - [6.2 - Phylogenetic tree construction](#62---phylogenetic-tree-construction)
+- [7 - Genome synteny analysis](#7---genome-synteny-analysis)
  
 ## 1 - Mitochondrial genome assembly and species identification
 ### 1.1 - Quality control
