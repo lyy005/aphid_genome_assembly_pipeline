@@ -40,6 +40,143 @@ singularity exec ~/bin/mitohifi_v3.2.1.sif mitohifi.py -r ccs.filt.fastq.gz -f r
 
 The COX1 genes from both MitoZ and MitoHiFi were extracted based on their annotations and were used to identify the species using the Barcode of Life Data Systems (http://www.boldsystems.org/) or NCBI BLASTN (https://blast.ncbi.nlm.nih.gov/Blast.cgi). 
 
+## 2 - Genome assembly
+### 2.1 - Genome size estimate
+We estimated the genome size using HiFi data. 
+
+We first converted PacBio BAM files to FASTQ files using pbtk version 3.1.1 (https://github.com/pacificbiosciences/pbtk).
+```
+bam2fastq -o ccs hifi.bam
+```
+
+Then we removed low-quality reads and sequencing adapters using HiFiAdapterFilt 3rd release (https://github.com/sheinasim-USDA/HiFiAdapterFilt) and fastlong version 0.7.1 (https://github.com/OpenGene/fastpLong).
+
+```
+bash ~/bin/HiFiAdapterFilt/pbadapterfilt.sh -p ccs -t 10
+fastplong -i ccs.fastq.gz -o ccs.fastp.fastq.gz --thread 20
+```
+
+We counted k-mer frequencies using Jellyfish version 2.3.0 (https://github.com/gmarcais/Jellyfish). 
+```
+jellyfish count -C -m 21 -s 100G -t 45 <(zcat ccs.filt.fastq.gz) -o reads_ccs.jf
+jellyfish histo -t 45 reads_ccs.jf > reads_ccs.histo
+```
+We visualized the resulting frequency table using GenomeScope version2 (http://genomescope.org/genomescope2.0/). 
+
+### 2.2 - Genome assembly using hifiasm
+We first assembled the genomes with both HiFi and HiC data using hifiasm version 0.25.0 (https://github.com/chhylp123/hifiasm). 
+```
+hifiasm -o ccs --dual-scaf --primary -t 96 --h1 HiC_R1.fq.gz --h2 HiC_R2.fq.gz ccs.filt.fastq.gz
+
+# to convert the .gfa file to the fasta file
+awk '/^S/{print ">"$2;print $3}' ccs.hic.p_ctg.gfa > ccs.hic.p_ctg.fa
+```
+
+For *Aphis spiraecola* (y1) the primary assembly was used to remove potential heterozygous regions in the assembly with purge_dups version 1.2.6 (https://github.com/dfguan/purge_dups/issues). 
+```
+# Step 1 - estimate the sequencing depth of scaffolds. We only used hifi reads as they are from different individuals than the Illumina reads
+~/bin/minimap2-2.28_x64-linux/minimap2 -x map-hifi -t 10 ccs.hic.p_ctg.fa ccs.filt.fastq.gz | gzip -c - > ccs.paf.gz
+pbcstat ccs.paf.gz 
+calcuts PB.stat > cutoffs 2>calcults.log
+
+# plot the depth histogram
+python3 ~/bin/purge_dups/purge_dups_v1.2.6/scripts/hist_plot.py -c cutoffs_m60 PB.stat PB_m60.png
+
+# Step 2 - split and align the contigs to search to heterozygous regions
+split_fa ccs.hic.p_ctg.fa > ccs.hic.p_ctg.fa.split
+~/bin/minimap2-2.28_x64-linux/minimap2 -xasm5 -DP ccs.hic.p_ctg.fa.split ccs.hic.p_ctg.fa.split | gzip -c - > ccs.hic.p_ctg.fa.split.self.paf.gz
+
+# Step 3 - purge haplotigs and overlaps
+# manual setting l m u based on the depth plot in Step 1
+calcuts -l 7 -m 70 -u 135 PB.stat > m70_cutoffs 2> m70_calcults.log
+purge_dups -2 -T m70_cutoffs -c PB.base.cov ccs.hic.p_ctg.fa.split.self.paf.gz > m70_dups.bed 2> m70_purge_dups.log
+get_seqs -e m70_dups.bed ccs.hic.p_ctg.fa -p m70_step3
+
+```
+The output m70_step3.purged.fa is used for HiC scaffolding
+
+### 2.3 - HiC scaffolding
+To further assemble scaffolds to chromosome-level, we aligned HiC reads to the draft genome assembly. We used the Arima Genomics mapping pipeline (https://github.com/ArimaGenomics/mapping_pipeline) and YaHS version 1.2.2 (https://github.com/c-zhou/yahs).
+
+The output file from last step ("m70_step3.purged.fa") is renamed as draft.fa for the downstream analysis.
+
+```
+# Step 0: Index reference
+~/bin/bwa/bwa_v0.7.17/bwa-0.7.17/bwa index -a bwtsw -p draft.fa draft.fa
+
+# Step 1.A: FASTQ to BAM (forward HiC reads)
+~/bin/bwa/bwa_v0.7.17/bwa-0.7.17/bwa mem -t 4 draft.fa hic_R1.fastq.gz | samtools view -@ 4 -Sb - > hic_R1.bam
+
+# Step 1.B: FASTQ to BAM (reverse HiC reads)
+~/bin/bwa/bwa_v0.7.17/bwa-0.7.17/bwa mem -t 4 draft.fa hic_R2.fastq.gz | samtools view -@ 40 -Sb - > hic_R2.bam
+
+# Step 2.A: Filter 5' end (forward HiC reads)
+samtools view -h hic_R1.bam | perl ~/Arima_mapping_pipeline/filter_five_end.pl | samtools view -Sb - > hic_R1.filter.bam
+
+# Step 2.B: Filter 5' end (2nd)
+samtools view -h hic_R2.bam | perl ~/Arima_mapping_pipeline/filter_five_end.pl | samtools view -Sb - > hic_R2.filter.bam
+
+# Step 3A: Pair reads & mapping quality filter
+perl ~/Arima_mapping_pipeline/two_read_bam_combiner.pl hic_R1.filter.bam hic_R2.filter.bam samtools 10 | samtools view -bS -t draft.fa.fai - |samtools sort -@ 40 -o hic.combined.bam -
+
+# Step 3B: Add read group
+java -Xmx4G -Djava.io.tmpdir=temp/ -jar ~/bin/picard/picard_v2.27.3/picard.jar AddOrReplaceReadGroups INPUT=hic.combined.bam OUTPUT=hic.combined.readgroup.bam ID="hic" LB="hic" SM=aphids PL=ILLUMINA PU=none
+
+# Step 4: Mark duplicates
+java -Xmx30G -XX:-UseGCOverheadLimit -Djava.io.tmpdir=temp/ -jar ~/bin/picard/picard_v2.27.3/picard.jar MarkDuplicates INPUT=hic.combined.readgroup.bam OUTPUT=hic.combined.readgroup.dereplicate.bam METRICS_FILE=metrics.hic.combined.readgroup.dereplicate.txt TMP_DIR=temp/ ASSUME_SORTED=TRUE VALIDATION_STRINGENCY=LENIENT REMOVE_DUPLICATES=TRUE
+
+samtools index hic.combined.readgroup.dereplicate.bam
+
+perl ~/Arima_mapping_pipeline/get_stats.pl hic.combined.readgroup.dereplicate.bam > hic.combined.readgroup.dereplicate.bam.stats
+
+# scaffolding
+samtools faidx draft.fa
+~/bin/yahs/yahs_v1.2.2/yahs --no-contig-ec -e GATC draft.fa hic.combined.readgroup.dereplicate.bam
+```
+
+### 2.4 - Manual curation
+To confirm the connections suggested by YaHS, we manually visualized and curated scaffolds using CurationPretext version 1.6.1 (https://github.com/sanger-tol/curationpretext) and PretextView version 1.0.3 (https://github.com/sanger-tol/PretextView).
+
+We first converted HiC (.fastq.gz files) to (.cram files) using SAMtools and HiFi (.fastq.gz files) to (.fasta.gz files). Then we ran the CurationPretext pipeline on the same genome used as the input for YaHS (draft.fa).
+
+```
+samtools import -@10 -r ID:aphid -r CN:aphid -r PU:hic -r SM:sample6 hic_R1.fastq.gz hic_R2.fastq.gz -o hic.cram
+samtools index hic.cram
+
+conda activate seqkit_v2.2.0
+seqkit fq2fa hifi.filt.fastq.gz -o hifi.fasta.gz --threads 10
+```
+
+Then we made a parameter file (params.yaml):
+
+```
+input: "~/PretextView_hifiasm/draft.fa"
+outdir: "./output/"
+teloseq: "TTAGG"
+sample: "y1"
+reads: ["~/PretextView_hifiasm/pacbio/hifi.fasta.gz"]
+read_type: "hifi"
+cram: ["~/PretextView_hifiasm/hic/hic.cram"]
+```
+
+We ran the CurationPretext pipeline:
+
+```
+nextflow run ~/bin/curationpretext/v1.6.1 -profile singularity -params-file params.yaml
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
