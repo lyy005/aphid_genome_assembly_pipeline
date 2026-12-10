@@ -11,6 +11,13 @@ A pipeline for aphid genome assemblies
   - [2.2 - Genome assembly using hifiasm](#22---genome-assembly-using-hifiasm)
   - [2.3 - HiC scaffolding](#23---hic-scaffolding)
   - [2.4 - Manual curation](#24---manual-curation)
+- [3 - Genome annotation](#3---genome-annotation)
+- [4 - Annotation of rDNA arrays, telomeres, and repeats](#4---annotation-of-rdna-arrays-telomeres-and-repeats)
+  - [4.1 - Ribosomal DNA arrays](#41---ribosomal-dna-arrays)
+  - [4.2 - Telomeres](#42---telomeres)
+  - [4.3 - Transposable elements](#43---transposable-elements)
+- [5 - Phylogenetic tree reconstruction]()
+- [6 - Genome synteny]()
  
 ## 1 - Mitochondrial genome assembly and species identification
 ### 1.1 - Quality control
