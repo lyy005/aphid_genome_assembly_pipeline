@@ -172,6 +172,57 @@ We ran the CurationPretext pipeline:
 nextflow run ~/bin/curationpretext/v1.6.1 -profile singularity -params-file params.yaml
 ```
 
+## 3 - Genome annotation
+To annotate the protein-coding genes, we followed the annotation pipeline of BRAKER version 3.0.8 (https://github.com/Gaius-Augustus/BRAKER). We first soft-masked the genome using tantan version 51 (https://gitlab.com/mcfrith/tantan). Then we aligned RNA-seq data to the genome using HISAT2 version 2.2.1 (https://daehwankimlab.github.io/hisat2/). The RNA-seq data were filtered the same way as in 1.1.1 (#11---quality-control). Then we used BRAKER to annotate the genome based on both RNA-seq evidence and protein evidence from related aphid species (proteins_NCBI_GCF_aphids_v20210211_noStopCodon.fasta file is available here: https://doi.org/10.5281/zenodo.24554681).
+
+```
+tantan genome.fa -f 0 > genome.masked.fa
+
+hisat2-build genome.masked.fa genome.masked.fa
+hisat2 -x genome.masked.fa -1 pe.1.fq.gz -2 pe.2.fq.gz -U se.1.fq.gz,se.2.fq.gz -S combined.sam --phred33 -t --threads 20
+
+singularity exec ~/bin/braker/BRAKER-3/braker3.sif braker.pl --genome=genome.masked.fa \
+	--bam=combined.sorted.bam \
+	--prot_seq=proteins_NCBI_GCF_aphids_v20210211_noStopCodon.fasta \
+	--softmasking \
+	--threads 20 \
+	--workingdir=braker3_output \
+	--species example \
+	--gff3 \
+	--busco_lineage=hemiptera_odb10
+```
+
+## 4 - Annotation of rDNA arrays, telomeres, and repeats
+### 4.1 - Ribosomal DNA arrays
+Aphid ribosomal DNA arrays are located on the X chromosome (Blackman and Spence 1996). To locate the rDNA arrays in aphids with multiple Xs, we annotated the rDNAs using barrnap (https://github.com/tseemann/barrnap).
+
+```
+conda activate barrnap
+barrnap --quiet genome.fa --kingdom euk
+```
+
+### 4.2 - Telomeres
+To assess the completeness of assembled chromosomes, we annotated telomeric sequences using seqtk version 1.4 (https://github.com/lh3/seqtk).
+
+seqtk searches for telomeres at the very end of each scaffold:
+```
+# search for telomeres at ends of each scaffold
+conda activate seqtk_v1.4-r122
+seqtk telo -m CCTAA genome.fa > genome.fa.telo
+
+# calculate the length of the assembly
+perl ./step4/length_distribution_V1.5.pl genome.fa
+
+# summarize the location of telomeres to a table
+perl ./step4/summarize_telomere.v0.92.pl genome.fa.telo genome.fa.length genome.fa.telo.summary
+```
+
+### 4.3 - Transposable elements
+To understand the distribution of transposable elements, we annotated transposable elements using Earl Grey version 6.3.0 (https://github.com/TobyBaril/EarlGrey). 
+
+```
+earlGrey -g aSpira.fa -s aSpira -r arthropoda -o output -t 20 -c yes -e yes -d yes
+```
 
 
 
